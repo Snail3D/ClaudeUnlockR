@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Claude Config Tool</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #888;
+        }
+
+        .card {
+            background: #16213e;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .card-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+
+        .status.success {
+            background: #059669;
+            color: white;
+        }
+
+        .status.error {
+            background: #dc2626;
+            color: white;
+        }
+
+        .editor-container {
+            position: relative;
+        }
+
+        #configEditor {
+            width: 100%;
+            min-height: 300px;
+            background: #0f0f23;
+            border: 1px solid #333;
+            border-radius: 8px;
+            color: #a5b4fc;
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 14px;
+            padding: 15px;
+            resize: vertical;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: #6366f1;
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: #4f46e5;
+        }
+
+        .btn-secondary {
+            background: #374151;
+            color: #e5e7eb;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #4b5563;
+        }
+
+        .btn-success {
+            background: #059669;
+            color: white;
+        }
+
+        .btn-success:hover:not(:disabled) {
+            background: #047857;
+        }
+
+        .message {
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .message.show {
+            display: block;
+        }
+
+        .message.success {
+            background: #065f46;
+            color: #d1fae5;
+            border: 1px solid #059669;
+        }
+
+        .message.error {
+            background: #7f1d1d;
+            color: #fecaca;
+            border: 1px solid #dc2626;
+        }
+
+        .message.info {
+            background: #1e3a5f;
+            color: #dbeafe;
+            border: 1px solid #3b82f6;
+        }
+
+        .path-info {
+            font-size: 0.9rem;
+            color: #9ca3af;
+            margin-top: 10px;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #fff;
+            border-radius: 50%;
+            border-top-color: transparent;
+            animation: spin 1s linear infinite;
+            margin-right: 8px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .suggestions {
+            background: #1e293b;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .suggestions.show {
+            display: block;
+        }
+
+        .suggestions h4 {
+            margin-bottom: 10px;
+            color: #a5b4fc;
+        }
+
+        .suggestions pre {
+            background: #0f172a;
+            padding: 10px;
+            border-radius: 6px;
+            overflow-x: auto;
+            color: #e2e8f0;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Claude Config Tool</h1>
+            <p>Edit your Claude Code configuration with GLM 4.7 AI assistance</p>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title">Configuration Editor</div>
+                <span id="status" class="status"></span>
+            </div>
+
+            <div class="editor-container">
+                <textarea id="configEditor" placeholder="Loading configuration..."></textarea>
+            </div>
+
+            <div class="path-info">
+                Config path: <code id="configPath"></code>
+            </div>
+
+            <div class="button-group">
+                <button id="loadBtn" class="btn-secondary" onclick="loadConfig()">
+                    <span class="btn-text">Load Config</span>
+                </button>
+                <button id="saveBtn" class="btn-primary" onclick="saveConfig()">
+                    <span class="btn-text">Save Config</span>
+                </button>
+                <button id="validateBtn" class="btn-secondary" onclick="validateConfig()">
+                    <span class="btn-text">Validate with AI</span>
+                </button>
+                <button id="backupBtn" class="btn-success" onclick="backupConfig()">
+                    <span class="btn-text">Backup</span>
+                </button>
+                <button class="btn-secondary" onclick="formatJSON()">
+                    Format JSON
+                </button>
+            </div>
+
+            <div id="message" class="message"></div>
+
+            <div id="suggestions" class="suggestions">
+                <h4>AI Suggestions:</h4>
+                <pre id="suggestionsContent"></pre>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title">Available Models</div>
+            </div>
+            <div id="modelsList" style="color: #9ca3af;">Loading...</div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '/api';
+        let currentConfig = null;
+
+        // Show message to user
+        function showMessage(text, type = 'info') {
+            const messageEl = document.getElementById('message');
+            messageEl.textContent = text;
+            messageEl.className = `message show ${type}`;
+
+            setTimeout(() => {
+                messageEl.classList.remove('show');
+            }, 5000);
+        }
+
+        // Set button loading state
+        function setButtonLoading(btnId, loading) {
+            const btn = document.getElementById(btnId);
+            const textSpan = btn.querySelector('.btn-text');
+
+            if (loading) {
+                btn.disabled = true;
+                textSpan.innerHTML = '<span class="loading"></span>' + textSpan.textContent;
+            } else {
+                btn.disabled = false;
+                textSpan.innerHTML = textSpan.textContent.replace(/<span class="loading"><\/span>/, '');
+            }
+        }
+
+        // Load configuration
+        async function loadConfig() {
+            setButtonLoading('loadBtn', true);
+
+            try {
+                const response = await fetch(`${API_BASE}/config`);
+                const data = await response.json();
+
+                if (data.success) {
+                    currentConfig = data.config;
+                    document.getElementById('configEditor').value = JSON.stringify(currentConfig, null, 2);
+                    document.getElementById('configPath').textContent = data.config_path || '~/.config/claude-code/config.json';
+                    updateStatus('success', 'Loaded');
+                    showMessage('Configuration loaded successfully', 'success');
+                } else {
+                    updateStatus('error', 'Error');
+                    showMessage(data.error || 'Failed to load configuration', 'error');
+                }
+            } catch (error) {
+                updateStatus('error', 'Error');
+                showMessage('Network error: ' + error.message, 'error');
+            } finally {
+                setButtonLoading('loadBtn', false);
+            }
+        }
+
+        // Save configuration
+        async function saveConfig() {
+            const editor = document.getElementById('configEditor');
+            const configText = editor.value;
+
+            // Validate JSON
+            try {
+                JSON.parse(configText);
+            } catch (e) {
+                showMessage('Invalid JSON: ' + e.message, 'error');
+                return;
+            }
+
+            setButtonLoading('saveBtn', true);
+
+            try {
+                const response = await fetch(`${API_BASE}/config`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: configText
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    updateStatus('success', 'Saved');
+                    document.getElementById('configPath').textContent = data.path || '~/.config/claude-code/config.json';
+                    showMessage('Configuration saved successfully', 'success');
+                } else {
+                    updateStatus('error', 'Error');
+                    showMessage(data.error || 'Failed to save configuration', 'error');
+                }
+            } catch (error) {
+                updateStatus('error', 'Error');
+                showMessage('Network error: ' + error.message, 'error');
+            } finally {
+                setButtonLoading('saveBtn', false);
+            }
+        }
+
+        // Validate configuration with AI
+        async function validateConfig() {
+            const editor = document.getElementById('configEditor');
+            const configText = editor.value;
+
+            // Validate JSON
+            try {
+                JSON.parse(configText);
+            } catch (e) {
+                showMessage('Invalid JSON: ' + e.message, 'error');
+                return;
+            }
+
+            setButtonLoading('validateBtn', true);
+
+            try {
+                const response = await fetch(`${API_BASE}/config/validate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: configText
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    const suggestionsEl = document.getElementById('suggestions');
+                    const contentEl = document.getElementById('suggestionsContent');
+
+                    suggestionsEl.classList.add('show');
+                    contentEl.textContent = data.suggestions || 'Configuration looks good!';
+                    showMessage('Validation complete', 'success');
+                } else {
+                    showMessage(data.error || 'Validation failed', 'error');
+                }
+            } catch (error) {
+                showMessage('Network error: ' + error.message, 'error');
+            } finally {
+                setButtonLoading('validateBtn', false);
+            }
+        }
+
+        // Backup configuration
+        async function backupConfig() {
+            setButtonLoading('backupBtn', true);
+
+            try {
+                const response = await fetch(`${API_BASE}/config/backup`, { method: 'POST' });
+                const data = await response.json();
+
+                if (data.success) {
+                    showMessage('Backup created: ' + data.path, 'success');
+                } else {
+                    showMessage(data.error || 'Backup failed', 'error');
+                }
+            } catch (error) {
+                showMessage('Network error: ' + error.message, 'error');
+            } finally {
+                setButtonLoading('backupBtn', false);
+            }
+        }
+
+        // Format JSON in editor
+        function formatJSON() {
+            const editor = document.getElementById('configEditor');
+
+            try {
+                const config = JSON.parse(editor.value);
+                editor.value = JSON.stringify(config, null, 2);
+                showMessage('JSON formatted', 'success');
+            } catch (e) {
+                showMessage('Invalid JSON: ' + e.message, 'error');
+            }
+        }
+
+        // Update status indicator
+        function updateStatus(type, text) {
+            const statusEl = document.getElementById('status');
+            statusEl.className = `status ${type}`;
+            statusEl.textContent = text;
+        }
+
+        // Load available models
+        async function loadModels() {
+            try {
+                const response = await fetch(`${API_BASE}/models`);
+                const data = await response.json();
+
+                if (data.success && data.models) {
+                    const modelsList = document.getElementById('modelsList');
+                    modelsList.innerHTML = data.models.map(model => `
+                        <div style="padding: 8px 0; border-bottom: 1px solid #333;">
+                            <strong style="color: #a5b4fc;">${model.name}</strong>
+                            <span style="margin-left: 10px; color: #6b7280;">(${model.id})</span>
+                            <div style="font-size: 0.85rem; color: #9ca3af;">${model.description}</div>
+                        </div>
+                    `).join('');
+                }
+            } catch (error) {
+                document.getElementById('modelsList').textContent = 'Failed to load models';
+            }
+        }
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadConfig();
+            loadModels();
+        });
+    </script>
+</body>
+</html>
